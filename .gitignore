@@ -1,0 +1,23 @@
+# Build artifacts
+build/
+generated/
+*.o
+*.obj
+*.exe
+
+# Local toolchain (downloaded by scripts/get-mingw.ps1)
+.toolchain/
+
+# Test model binaries (regenerate with scripts/make_test_model.py)
+tests/*.onnx
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
