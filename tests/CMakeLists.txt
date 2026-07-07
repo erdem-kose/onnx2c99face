@@ -1,32 +1,30 @@
-# End-to-end tests: generate tiny .onnx models (requires Python + onnx pkg),
-# convert them with onnx2c99, compile the generated C99 with the strict flags
-# from docs/CODEGEN.md, and compare outputs against reference values produced
-# at model-creation time.
+# End-to-end tests, all in C (no Python): make_models builds tiny .onnx
+# fixtures + reference IO values via protobuf-c serialization, onnx2c99
+# converts them, the generated C99 is compiled with the strict flags from
+# docs/CODEGEN.md, and the outputs are compared against the references.
 
 if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   message(STATUS "tests: skipped (strict-flag checks need GCC or Clang)")
   return()
 endif()
 
-find_program(ONNX2C99_PYTHON NAMES python python3)
-if(NOT ONNX2C99_PYTHON)
-  message(STATUS "tests: skipped (no python found for make_test_model.py)")
-  return()
-endif()
-
 set(GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)
+set(MODEL_DIR ${CMAKE_CURRENT_BINARY_DIR}/models)
 set(STRICT_FLAGS -std=c99 -Wall -Wextra -Wpedantic -Werror)
 
-# 1. Test models + reference IO values (both models come from one script run).
+# 1. Test-model generator (also a pack/unpack round-trip check: it
+# serializes with the same onnx.pb-c code the converter parses with).
+add_executable(make_models make_models.c)
+target_link_libraries(make_models PRIVATE onnx_pb)
+
 add_custom_command(
   OUTPUT
-    ${CMAKE_CURRENT_SOURCE_DIR}/mlp.onnx
-    ${CMAKE_CURRENT_SOURCE_DIR}/mlp_io.txt
-    ${CMAKE_CURRENT_SOURCE_DIR}/conv.onnx
-    ${CMAKE_CURRENT_SOURCE_DIR}/conv_io.txt
-  COMMAND ${ONNX2C99_PYTHON} ${CMAKE_SOURCE_DIR}/scripts/make_test_model.py
-  DEPENDS ${CMAKE_SOURCE_DIR}/scripts/make_test_model.py
-  COMMENT "Generating test ONNX models (scripts/make_test_model.py)"
+    ${MODEL_DIR}/mlp.onnx ${MODEL_DIR}/mlp_io.txt
+    ${MODEL_DIR}/conv.onnx ${MODEL_DIR}/conv_io.txt
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${MODEL_DIR}
+  COMMAND make_models ${MODEL_DIR}
+  DEPENDS make_models
+  COMMENT "Generating test ONNX models (make_models)"
   VERBATIM)
 
 # 2./3. Per model: convert with onnx2c99, then build runner + generated code
@@ -35,9 +33,9 @@ add_custom_command(
 function(onnx2c99_add_model_test MODEL UPPER)
   add_custom_command(
     OUTPUT ${GEN_DIR}/${MODEL}.h ${GEN_DIR}/${MODEL}.c
-    COMMAND onnx2c99 ${CMAKE_CURRENT_SOURCE_DIR}/${MODEL}.onnx
+    COMMAND onnx2c99 ${MODEL_DIR}/${MODEL}.onnx
             -o ${GEN_DIR}/${MODEL} -n ${MODEL}
-    DEPENDS onnx2c99 ${CMAKE_CURRENT_SOURCE_DIR}/${MODEL}.onnx
+    DEPENDS onnx2c99 ${MODEL_DIR}/${MODEL}.onnx
     COMMENT "onnx2c99: generating ${MODEL}.h/.c"
     VERBATIM)
 
@@ -53,7 +51,7 @@ function(onnx2c99_add_model_test MODEL UPPER)
     TEST_OUT_SIZE=${UPPER}_OUTPUT_0_SIZE)
 
   add_test(NAME ${MODEL}_numeric
-    COMMAND test_${MODEL} ${CMAKE_CURRENT_SOURCE_DIR}/${MODEL}_io.txt)
+    COMMAND test_${MODEL} ${MODEL_DIR}/${MODEL}_io.txt)
 endfunction()
 
 onnx2c99_add_model_test(mlp MLP)
