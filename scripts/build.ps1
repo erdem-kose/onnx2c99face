@@ -16,12 +16,20 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $BuildDir = Join-Path $RepoRoot 'build'
 $MingwBin = Join-Path $RepoRoot '.toolchain\mingw64\bin'
+$CMakeBin = Join-Path $RepoRoot '.toolchain\cmake\bin'
 
 if (Test-Path (Join-Path $MingwBin 'gcc.exe')) {
     Write-Host "Using repo-local MinGW: $MingwBin"
     $env:PATH = "$MingwBin;$env:PATH"
 } elseif (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
     Write-Error 'No gcc found. Run scripts\get-mingw.ps1 first, or install a C compiler.'
+}
+
+if (Test-Path (Join-Path $CMakeBin 'cmake.exe')) {
+    Write-Host "Using repo-local CMake: $CMakeBin"
+    $env:PATH = "$CMakeBin;$env:PATH"
+} elseif (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+    Write-Error 'No cmake found. Run scripts\get-cmake.ps1 first, or install CMake.'
 }
 
 if ($Clean -and (Test-Path $BuildDir)) {

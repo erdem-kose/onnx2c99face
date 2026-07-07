@@ -31,6 +31,8 @@ into `.toolchain/` (local to this repo, nothing is installed system-wide):
 ```powershell
 # 1. Fetch a temporary MinGW-w64 toolchain into .toolchain\
 powershell -ExecutionPolicy Bypass -File scripts\get-mingw.ps1
+# ...and a portable CMake too, if you don't have one installed:
+powershell -ExecutionPolicy Bypass -File scripts\get-cmake.ps1
 
 # 2. Configure + build with CMake (uses the local toolchain automatically)
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1
