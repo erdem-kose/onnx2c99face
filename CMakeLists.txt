@@ -24,5 +24,11 @@ elseif(MSVC)
   target_compile_options(onnx2c99 PRIVATE /W4)
 endif()
 
+# Older MinGW runtimes route printf to msvcrt, which chokes on C99 %lld;
+# this switches to MinGW's own C99-conformant stdio implementation.
+if(MINGW)
+  target_compile_definitions(onnx2c99 PRIVATE __USE_MINGW_ANSI_STDIO=1)
+endif()
+
 enable_testing()
 add_subdirectory(tests)
