@@ -1,6 +1,6 @@
 # Generated-code conventions (FACE-style C99)
 
-`onnx2c99` emits code intended to be acceptable in FACE™ / safety-critical
+`onnx2c99face` emits code intended to be acceptable in FACE™ / safety-critical
 codebases. Every rule below is a hard requirement on the **generated**
 `<model>.h` / `<model>.c` pair (the converter itself is ordinary desktop code).
 

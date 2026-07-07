@@ -1,8 +1,8 @@
-# onnx2c99
+# onnx2c99face
 
 Convert ONNX models into standalone, FACE-style **C99** source code.
 
-`onnx2c99` is a small, self-contained command-line tool that reads an ONNX
+`onnx2c99face` is a small, self-contained command-line tool that reads an ONNX
 model file and emits a pair of C99 files (`<model>.h` / `<model>.c`)
 containing:
 
