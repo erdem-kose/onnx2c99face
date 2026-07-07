@@ -8,8 +8,9 @@ generated/
 # Local toolchain (downloaded by scripts/get-mingw.ps1)
 .toolchain/
 
-# Test model binaries (regenerate with scripts/make_test_model.py)
+# Test model binaries + reference values (regenerate with scripts/make_test_model.py)
 tests/*.onnx
+tests/*_io.txt
 
 # Editor / OS noise
 .vscode/
