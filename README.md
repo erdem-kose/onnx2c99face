@@ -18,10 +18,12 @@ The generated code targets the coding conventions expected in
 
 ## Status
 
-**Template / work in progress.** The project skeleton, build system, and
-generated-code contract are defined; the parser and code generator are being
-implemented. Supported op set (MVP, fp32): `Gemm`, `MatMul`, `Add`, `Relu`,
-`Flatten`, `Softmax`, `Conv` (2D), `MaxPool`.
+**Working MVP.** Supported op set (fp32): `Gemm`, `MatMul`, `Add`
+(broadcasting), `Relu`, `Flatten`, `Softmax`, `Conv` (2-D, groups=1),
+`MaxPool` (2-D). Unsupported ops fail with a clear error naming the op.
+End-to-end tests convert small MLP and conv models, compile the generated
+code with `-std=c99 -Wall -Wextra -Wpedantic -Werror`, and check outputs
+against numpy references (`ctest`).
 
 ## Quick start (Windows)
 
