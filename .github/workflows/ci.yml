@@ -1,0 +1,69 @@
+# Build + test on every supported platform: Linux (GCC, Clang), macOS
+# (Apple Clang), Windows (MSVC, MinGW-w64 via the repo's own bootstrap
+# scripts), each with the operator library both static and shared.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  posix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        cc: [gcc, clang]
+        shared: [OFF, ON]
+        exclude:
+          - os: macos-latest # "gcc" is Apple Clang there anyway
+            cc: gcc
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test (scripts/linux/build.sh, POSIX sh)
+        run: |
+          if [ "${{ matrix.shared }}" = ON ]; then
+            sh scripts/linux/build.sh --shared
+          else
+            sh scripts/linux/build.sh
+          fi
+      - name: Install
+        run: cmake --install build --prefix "$RUNNER_TEMP/inst"
+
+  windows-msvc:
+    strategy:
+      fail-fast: false
+      matrix:
+        shared: [OFF, ON]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DONNX2C99_OPS_SHARED=${{ matrix.shared }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  windows-mingw:
+    strategy:
+      fail-fast: false
+      matrix:
+        shared: [OFF, ON]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch repo-local MinGW-w64 (scripts/windows/get-mingw.ps1)
+        shell: pwsh
+        run: ./scripts/windows/get-mingw.ps1
+      - name: Build and test (scripts/windows/build.ps1)
+        shell: pwsh
+        run: |
+          if ('${{ matrix.shared }}' -eq 'ON') {
+            ./scripts/windows/build.ps1 -Shared
+          } else {
+            ./scripts/windows/build.ps1
+          }

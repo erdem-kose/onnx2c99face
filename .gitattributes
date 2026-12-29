@@ -1,0 +1,17 @@
+# Normalize line endings so the tree is identical on Linux and Windows
+# checkouts: LF in the repository, native on checkout for most text.
+* text=auto
+
+# Shell scripts must stay LF even on Windows (sh rejects CRLF).
+*.sh  text eol=lf
+# PowerShell scripts conventionally CRLF on Windows.
+*.ps1 text eol=crlf
+
+*.c   text
+*.h   text
+*.md  text
+*.txt text
+*.yml text
+
+*.onnx binary
+*.pdf  binary

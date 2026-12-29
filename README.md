@@ -14,7 +14,8 @@ containing:
 
 The generated code targets the coding conventions expected in
 [FACE™ (Future Airborne Capability Environment)](https://www.opengroup.org/face)
-/ safety-critical environments — see [docs/CODEGEN.md](docs/CODEGEN.md).
+/ safety-critical environments — see [docs/CODEGEN.md](docs/CODEGEN.md) and
+[docs/FACE.md](docs/FACE.md).
 
 The `.onnx` file is parsed with real protobuf machinery: the official ONNX
 schema (`onnx.proto`) compiled to C by `protoc-gen-c`, running on the
@@ -31,33 +32,78 @@ compiler and CMake.
 End-to-end tests (`ctest`) build small MLP and conv models in C via
 protobuf-c serialization, convert them, compile the generated code with
 `-std=c99 -Wall -Wextra -Wpedantic -Werror`, and check outputs against
-independent reference computations.
+independent reference computations. A separate operator library
+(`src/ops`, see below) provides fp32 + int8 kernels; the converter does not
+use it yet.
+
+## Platforms
+
+Linux, macOS/BSD (any POSIX system), and Windows (MinGW-w64 or MSVC). The
+code is plain ISO C: no compiler extensions, no CPU-specific code
+(intrinsics, `-march`, endianness assumptions), and no OS calls apart from
+one directory-creation call in the CLI (`mkdir` on POSIX, `_mkdir` on
+Windows). Build helper scripts are in `scripts/linux/` (POSIX `sh`) and
+`scripts/windows/` (PowerShell).
+
+## Quick start (Linux / POSIX)
+
+Needs a C compiler (gcc or clang) and CMake >= 3.16:
+
+```sh
+# Optional: no CMake installed? Fetch a portable one into .toolchain/
+sh scripts/linux/get-cmake.sh
+
+# Configure + build + run the tests
+sh scripts/linux/build.sh            # add --shared for libonnx2c99_ops.so
+
+# Convert a model
+./build/onnx2c99 model.onnx -o generated/model
+#   -> generated/model.h, generated/model.c
+```
+
+Or with plain CMake: `cmake -B build && cmake --build build && ctest --test-dir build`.
 
 ## Quick start (Windows)
 
-No toolchain installed? The bootstrap script downloads a portable MinGW-w64
-into `.toolchain/` (local to this repo, nothing is installed system-wide):
+No toolchain installed? The bootstrap scripts download a portable MinGW-w64
+and CMake into `.toolchain\`. Everything stays local to this repo; nothing
+is installed system-wide:
 
 ```powershell
-# 1. Fetch a temporary MinGW-w64 toolchain into .toolchain\
-powershell -ExecutionPolicy Bypass -File scripts\get-mingw.ps1
-# ...and a portable CMake too, if you don't have one installed:
-powershell -ExecutionPolicy Bypass -File scripts\get-cmake.ps1
+# 1. Fetch a temporary MinGW-w64 toolchain (and CMake, if you have none)
+powershell -ExecutionPolicy Bypass -File scripts\windows\get-mingw.ps1
+powershell -ExecutionPolicy Bypass -File scripts\windows\get-cmake.ps1
 
-# 2. Configure + build with CMake (uses the local toolchain automatically)
-powershell -ExecutionPolicy Bypass -File scripts\build.ps1
+# 2. Configure + build + test (uses the local toolchain automatically)
+powershell -ExecutionPolicy Bypass -File scripts\windows\build.ps1   # -Shared for a DLL
 
 # 3. Convert a model
 build\onnx2c99.exe model.onnx -o generated\model
-#   -> generated\model.h, generated\model.c
 ```
 
-On Linux/macOS just use your system compiler:
+With Visual Studio: `cmake -B build`, `cmake --build build --config Release`,
+then `ctest --test-dir build -C Release`. Under MSVC the numeric tests run,
+but the strict `-std=c99 -Werror` checks of the generated code need GCC or
+Clang.
 
-```sh
-cmake -B build -G "Unix Makefiles" && cmake --build build
-./build/onnx2c99 model.onnx -o generated/model
-```
+## Operator library (`src/ops`)
+
+`libonnx2c99_ops` holds portable C99 kernels for the simplest ONNX operators,
+in **fp32 and int8**:
+
+- element-wise ops with broadcasting
+- activations, Softmax
+- MatMul, Gemm, Conv2D
+- pooling, Transpose, Concat
+- QuantizeLinear / DequantizeLinear, MatMulInteger, QLinearMatMul,
+  QLinearConv, QLinearAdd / QLinearMul
+
+It follows the same FACE-style rules as the generated code. CMake builds it
+as a **static library** by default (`libonnx2c99_ops.a`, or
+`onnx2c99_ops.lib` with MSVC); pass `-DONNX2C99_OPS_SHARED=ON` for
+`.so`/`.dylib`/`.dll`. `cmake --install` installs it along with its
+headers. See [docs/OPS.md](docs/OPS.md) for the operator table and
+conventions.
 
 ## Generated API shape
 
@@ -78,16 +124,20 @@ All buffers are caller-provided; the generated code performs no allocation.
 ## Repository layout
 
 ```
-src/            Converter sources
-  main.c        CLI entry point
-  onnx.pb-c.*   protoc-generated ONNX messages (committed; see below)
-  onnx_model.h  In-memory model representation
-  onnx_parser.* unpacked protobuf -> onnx_model structures (fp32 checks)
-  codegen.*     onnx_model -> C99 emission
-third_party/    Vendored protobuf-c runtime (BSD-2-Clause)
-scripts/        Toolchain bootstrap + build + schema regen (PowerShell)
-docs/           Generated-code conventions (FACE-style rules)
-tests/          C test-model generator + end-to-end numeric checks
+src/              Converter sources
+  main.c          CLI entry point
+  onnx.pb-c.*     protoc-generated ONNX messages (committed; see below)
+  onnx_model.h    In-memory model representation
+  onnx_parser.*   unpacked protobuf -> onnx_model structures (fp32 checks)
+  codegen.*       onnx_model -> C99 emission
+  ops/            Operator library (fp32 + int8 kernels, strict C99)
+third_party/      Vendored protobuf-c runtime (BSD-2-Clause)
+scripts/linux/    POSIX sh: get-cmake, build, schema regen
+scripts/windows/  PowerShell: get-mingw, get-cmake, build, schema regen
+docs/             CODEGEN.md (generated-code rules), OPS.md (operator
+                  library), FACE.md + the FACE Technical Standard PDF
+tests/            Op unit tests, C test-model generator, end-to-end checks
+.github/          CI: Linux, macOS, Windows (MSVC + MinGW), static + shared
 ```
 
 ## Updating the ONNX protobuf schema
@@ -96,13 +146,18 @@ tests/          C test-model generator + end-to-end numeric checks
 committed, so this is only needed when moving to a newer ONNX schema or
 protobuf toolchain:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\gen-onnx-pb.ps1 -OnnxTag v1.22.0
+```sh
+ONNX_TAG=v1.22.0 sh scripts/linux/gen-onnx-pb.sh   # needs protoc + protoc-gen-c on PATH
 ```
 
-The script fetches `protoc` + `protoc-gen-c` as prebuilt archives into the
-repo-local `.toolchain\` (nothing installed system-wide) and regenerates the
-files. When updating, keep three things in sync — the pinned toolchain
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\gen-onnx-pb.ps1 -OnnxTag v1.22.0
+```
+
+The Windows script fetches `protoc` + `protoc-gen-c` as prebuilt archives
+into the repo-local `.toolchain\` (nothing installed system-wide); on Linux
+install them from your package manager (`protobuf-compiler
+protobuf-c-compiler` on Debian/Ubuntu). When updating, keep three things in sync — the pinned toolchain
 package versions in the script, the vendored `third_party/protobuf-c`
 runtime (must be the same or newer protobuf-c version than `protoc-gen-c`),
 and the `-OnnxTag`; details are in the script header. Rebuild and run

@@ -10,7 +10,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-$RepoRoot     = Split-Path -Parent $PSScriptRoot
+$RepoRoot     = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $ToolchainDir = Join-Path $RepoRoot '.toolchain'
 $CMakeDir     = Join-Path $ToolchainDir 'cmake'
 $CMakeExe     = Join-Path $CMakeDir 'bin\cmake.exe'

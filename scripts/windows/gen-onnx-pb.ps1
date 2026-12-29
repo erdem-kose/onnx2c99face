@@ -32,7 +32,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$RepoRoot = Split-Path -Parent $PSScriptRoot
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $WorkDir  = Join-Path $RepoRoot '.toolchain\protoc-c'
 $Mirror   = 'https://mirror.msys2.org/mingw/mingw64'
 

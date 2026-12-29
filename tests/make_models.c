@@ -52,6 +52,33 @@ static void fill(float *dst, size_t n, float scale)
 
 #define DTYPE_FLOAT 1
 
+/* raw_data bytes for every raw-encoded weight of the model being built.
+ * ONNX defines raw_data as little-endian, so values are encoded byte-wise
+ * (host byte order independent) into this pool. */
+static uint8_t g_raw_pool[16384];
+static size_t g_raw_used;
+
+static uint8_t *encode_le_floats(const float *data, size_t count)
+{
+    uint8_t *out = g_raw_pool + g_raw_used;
+    size_t i;
+
+    if (count * 4 > sizeof(g_raw_pool) - g_raw_used) {
+        fprintf(stderr, "make_models: raw_data pool exhausted\n");
+        exit(1);
+    }
+    for (i = 0; i < count; i++) {
+        uint32_t u;
+        memcpy(&u, &data[i], sizeof(u));
+        out[4 * i + 0] = (uint8_t)(u & 0xFFu);
+        out[4 * i + 1] = (uint8_t)((u >> 8) & 0xFFu);
+        out[4 * i + 2] = (uint8_t)((u >> 16) & 0xFFu);
+        out[4 * i + 3] = (uint8_t)((u >> 24) & 0xFFu);
+    }
+    g_raw_used += count * 4;
+    return out;
+}
+
 static void set_weight_raw(Onnx__TensorProto *t, char *name, int64_t *dims,
                            size_t ndim, float *data, size_t count)
 {
@@ -60,8 +87,8 @@ static void set_weight_raw(Onnx__TensorProto *t, char *name, int64_t *dims,
     t->n_dims = ndim;
     t->dims = dims;
     t->data_type = DTYPE_FLOAT;
-    t->raw_data.len = count * sizeof(float); /* little-endian host assumed */
-    t->raw_data.data = (uint8_t *)data;
+    t->raw_data.len = count * 4;
+    t->raw_data.data = encode_le_floats(data, count);
 }
 
 static void set_weight_floats(Onnx__TensorProto *t, char *name, int64_t *dims,
@@ -479,6 +506,10 @@ int main(int argc, char **argv)
     if (argc != 2) {
         fprintf(stderr, "usage: make_models <output_dir>\n");
         return 2;
+    }
+    if (sizeof(float) != 4) {
+        fprintf(stderr, "make_models: needs 32-bit IEEE-754 float\n");
+        return 1;
     }
     if (make_mlp(argv[1]) || make_conv(argv[1])) {
         return 1;

@@ -4,7 +4,7 @@
   <repo>\.toolchain\mingw64 for temporary, repo-local use.
 
   Nothing is installed system-wide and PATH is not modified permanently;
-  scripts\build.ps1 prepends the toolchain to PATH for its own process only.
+  scripts\windows\build.ps1 prepends the toolchain to PATH for its own process only.
   Delete the .toolchain directory to remove everything.
 
 .NOTES
@@ -15,7 +15,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-$RepoRoot     = Split-Path -Parent $PSScriptRoot
+$RepoRoot     = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $ToolchainDir = Join-Path $RepoRoot '.toolchain'
 $MingwDir     = Join-Path $ToolchainDir 'mingw64'
 $Gcc          = Join-Path $MingwDir 'bin\gcc.exe'
@@ -62,4 +62,4 @@ Write-Host ''
 Write-Host "MinGW-w64 ready at: $MingwDir"
 & $Gcc --version | Select-Object -First 1
 Write-Host ''
-Write-Host 'Next: powershell -ExecutionPolicy Bypass -File scripts\build.ps1'
+Write-Host 'Next: powershell -ExecutionPolicy Bypass -File scripts\windows\build.ps1'

@@ -3,19 +3,31 @@
 # converts them, the generated C99 is compiled with the strict flags from
 # docs/CODEGEN.md, and the outputs are compared against the references.
 
-if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-  message(STATUS "tests: skipped (strict-flag checks need GCC or Clang)")
-  return()
-endif()
-
 set(GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)
 set(MODEL_DIR ${CMAKE_CURRENT_BINARY_DIR}/models)
-set(STRICT_FLAGS -std=c99 -Wall -Wextra -Wpedantic -Werror)
+
+# Strict C99 checks need GCC/Clang flags. Other compilers (MSVC) still build
+# and run every numeric test, just without the -std=c99 -Werror gate.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  set(STRICT_FLAGS -std=c99 -Wall -Wextra -Wpedantic -Werror)
+else()
+  message(STATUS "tests: strict C99 flag checks need GCC or Clang; "
+                 "numeric tests still run")
+  set(STRICT_FLAGS ${ONNX2C99_WARN})
+endif()
+
+# 0. Operator-library unit tests (fp32 + int8 kernels in src/ops) against
+# hand-computed expected values.
+add_executable(test_ops test_ops.c)
+target_link_libraries(test_ops PRIVATE onnx2c99_ops)
+target_compile_options(test_ops PRIVATE ${STRICT_FLAGS})
+add_test(NAME ops_unit COMMAND test_ops)
 
 # 1. Test-model generator (also a pack/unpack round-trip check: it
 # serializes with the same onnx.pb-c code the converter parses with).
 add_executable(make_models make_models.c)
-target_link_libraries(make_models PRIVATE onnx_pb)
+target_link_libraries(make_models PRIVATE onnx_pb ${ONNX2C99_LIBM})
+target_compile_options(make_models PRIVATE ${ONNX2C99_WARN})
 
 add_custom_command(
   OUTPUT
@@ -44,6 +56,7 @@ function(onnx2c99_add_model_test MODEL UPPER)
     ${GEN_DIR}/${MODEL}.c)
   target_include_directories(test_${MODEL} PRIVATE ${GEN_DIR})
   target_compile_options(test_${MODEL} PRIVATE ${STRICT_FLAGS})
+  target_link_libraries(test_${MODEL} PRIVATE ${ONNX2C99_LIBM})
   target_compile_definitions(test_${MODEL} PRIVATE
     TEST_MODEL_HEADER="${MODEL}.h"
     TEST_RUN=${MODEL}_run

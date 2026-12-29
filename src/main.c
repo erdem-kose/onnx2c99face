@@ -8,7 +8,14 @@
  *                     <out_prefix>.c (default: model file name sans .onnx).
  *   -n <model_name>   Identifier prefix for the generated API (default:
  *                     sanitized base name of the model file).
+ *
+ * Portability: ISO C plus one directory-creation call, which is _mkdir on
+ * Windows and POSIX mkdir everywhere else (Linux, macOS, BSDs, ...).
  */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L /* mkdir() under -std=c11 */
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

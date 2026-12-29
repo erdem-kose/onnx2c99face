@@ -9,7 +9,7 @@
  *
  * Usage: test_<model> <io_file>
  *
- * The io file (written by scripts/make_test_model.py) holds the flat input
+ * The io file (written by tests/make_models.c) holds the flat input
  * values one per line, a blank line, then the expected flat output values.
  * The runner feeds the input through <model>_run() and fails if the max
  * absolute error against the reference exceeds 1e-5. All file I/O lives

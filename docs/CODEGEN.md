@@ -3,11 +3,16 @@
 `onnx2c99face` emits code intended to be acceptable in FACE™ / safety-critical
 codebases. Every rule below is a hard requirement on the **generated**
 `<model>.h` / `<model>.c` pair (the converter itself is ordinary desktop code).
+The operator library in `src/ops` follows the language, memory and
+portability rules too (see [OPS.md](OPS.md)); it additionally supports int8.
+The standard these rules are modeled on is described in [FACE.md](FACE.md).
 
 ## Language and portability
 
 1. Strict C99 (`-std=c99 -Wall -Wextra -Wpedantic` clean), no compiler
-   extensions, no implementation-defined behavior relied upon.
+   extensions, no implementation-defined behavior relied upon. No
+   CPU-specific code: no intrinsics, inline assembly, endianness or
+   alignment assumptions.
 2. Only `<stddef.h>`, `<stdint.h>`, and `<math.h>` may be included.
    `<stdio.h>`, `<stdlib.h>`, and any OS/POSIX headers are forbidden.
 3. fp32 only: all tensors are `float`; math calls use the `f`-suffixed

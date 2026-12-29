@@ -3,9 +3,10 @@
  *
  * All wire-format decoding is done by the protoc-generated onnx.pb-c.c
  * (compiled from the official onnx.proto; regenerate with
- * scripts/gen-onnx-pb.ps1). This file only converts the unpacked protobuf
- * structs into the fixed-capacity onnx_model tables that codegen consumes,
- * validating the fp32-only subset we support along the way.
+ * scripts/linux/gen-onnx-pb.sh or scripts/windows/gen-onnx-pb.ps1). This
+ * file only converts the unpacked protobuf structs into the fixed-capacity
+ * onnx_model tables that codegen consumes, validating the fp32-only subset
+ * we support along the way.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +15,22 @@
 #include "onnx_parser.h"
 #include "onnx.pb-c.h"
 
+/* The converter (like the ONNX format) requires IEEE-754 binary32 floats;
+ * fail the build on anything else rather than misread weights. */
+typedef char onnx2c99_float_is_32bit[(sizeof(float) == 4) ? 1 : -1];
+
 /* ---- small helpers -------------------------------------------------- */
+
+/* Decodes one little-endian IEEE-754 fp32 value (the ONNX raw_data byte
+ * order) independently of the host's byte order. */
+static float le_bytes_to_float(const uint8_t *p)
+{
+    uint32_t u = (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+                 ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+    float f;
+    memcpy(&f, &u, sizeof(f));
+    return f;
+}
 
 const onnx_tensor *onnx_model_find_initializer(const onnx_model *m, const char *name)
 {
@@ -172,9 +188,11 @@ static int convert_initializer(const Onnx__TensorProto *src, onnx_tensor *dst,
             free(data);
             return 1;
         }
-        /* raw_data is little-endian IEEE-754 fp32 per the ONNX spec; this
-         * memcpy assumes a little-endian host. */
-        memcpy(data, src->raw_data.data, src->raw_data.len);
+        /* raw_data is little-endian IEEE-754 fp32 per the ONNX spec;
+         * decode byte-wise so big-endian hosts work too. */
+        for (i = 0; i < (size_t)count; i++) {
+            data[i] = le_bytes_to_float(src->raw_data.data + 4 * i);
+        }
     } else if (src->n_float_data > 0) {
         if (src->n_float_data != (size_t)count) {
             snprintf(errbuf, errbuf_size,
